@@ -1,0 +1,87 @@
+"use client";
+import { useEffect, useState } from "react";
+import { getServerStatus } from "@/lib/client";
+import { LANGUAGES, useSettings } from "@/lib/settings";
+import { PLANS } from "@/lib/plan";
+import type { ServerStatus } from "@/lib/types";
+
+export default function SettingsPage() {
+  const [s, set] = useSettings();
+  const [status, setStatus] = useState<ServerStatus | null>(null);
+  useEffect(() => {
+    getServerStatus().then(setStatus);
+  }, []);
+
+  const Flag = ({ on, label, hint }: { on?: boolean; label: string; hint: string }) => (
+    <div className="row" style={{ justifyContent: "space-between" }}>
+      <div>
+        <b>{label}</b>
+        <div className="small muted">{hint}</div>
+      </div>
+      <span className={`badge ${on ? "ok" : "warn"}`}>{on ? "включено" : "офлайн-режим"}</span>
+    </div>
+  );
+
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <h1>Настройки</h1>
+
+      <div className="card stack">
+        <h2>Языки</h2>
+        <div className="row">
+          <label className="field">Мой родной язык (перевод и объяснения)
+            <select className="select" value={s.nativeLang} onChange={(e) => set({ nativeLang: e.target.value })}>
+              {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <label className="field">Изучаю (язык песен по умолчанию)
+            <select className="select" value={s.targetLang} onChange={(e) => set({ targetLang: e.target.value })}>
+              {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div className="card stack">
+        <h2>AI-сервисы на сервере</h2>
+        {!status ? <div className="skeleton" /> : (
+          <>
+            <Flag on={status.llm || !!s.openrouterKey} label="Разбор фраз и перевод (OpenRouter)" hint={status.llm ? `Модель: ${s.openrouterModel || status.llmModel}` : "Без ключа работает встроенный словарь сленга"} />
+            <Flag on={status.whisper} label="Тайм-коды через Whisper" hint="OPENAI_API_KEY — если текста нет в LRCLIB" />
+            <Flag on={status.separation} label="Вырезание вокала Demucs" hint="REPLICATE_API_TOKEN — иначе вокал подавляется прямо в браузере" />
+          </>
+        )}
+        <p className="small dim">Ключи задаются в файле <code>.env.local</code> на сервере (см. <code>.env.example</code>).</p>
+      </div>
+
+      <div className="card stack">
+        <h2>Личный ключ OpenRouter</h2>
+        <p className="small muted">
+          Необязательно. Если на сервере ключ не задан, можно указать свой — он хранится только в этом браузере и
+          отправляется лишь на ваш сервер приложения для запросов к OpenRouter.
+        </p>
+        <label className="field">API-ключ
+          <input className="input" type="password" autoComplete="off" value={s.openrouterKey} placeholder="sk-or-…" onChange={(e) => set({ openrouterKey: e.target.value.trim() })} />
+        </label>
+        <label className="field">Модель (необязательно)
+          <input className="input" value={s.openrouterModel} placeholder="openai/gpt-4o-mini, anthropic/claude-3.5-haiku, …" onChange={(e) => set({ openrouterModel: e.target.value.trim() })} />
+        </label>
+      </div>
+
+      <div className="card stack">
+        <h2>Тариф</h2>
+        <p className="small muted">MVP для личного использования — все функции открыты. Лимиты Freemium уже описаны в коде и включатся на этапе 2.</p>
+        <div className="row" style={{ alignItems: "stretch" }}>
+          {Object.values(PLANS).map((p) => (
+            <div key={p.id} className="card grow" style={{ background: "var(--bg-2)", minWidth: 220 }}>
+              <b>{p.name}</b>
+              <ul className="small muted" style={{ paddingLeft: 18, margin: "8px 0 0" }}>
+                {p.features.map((f) => <li key={f}>{f}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
