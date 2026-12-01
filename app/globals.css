@@ -188,7 +188,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .presets { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 520px) { .mixer { grid-template-columns: 1fr; gap: 4px; } }
 
-.lyrics { max-height: 46vh; overflow-y: auto; padding: 6px; border-radius: var(--radius); background: var(--bg-2); border: 1px solid var(--line); scroll-behavior: smooth; }
+.lyrics { position: relative; max-height: 46vh; overflow-y: auto; padding: 6px; border-radius: var(--radius); background: var(--bg-2); border: 1px solid var(--line); scroll-behavior: smooth; }
 .lyric {
   display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; cursor: pointer;
 }

@@ -147,7 +147,10 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
     if (Date.now() < userScrollUntil.current) return;
     const box = listRef.current;
     const el = box?.querySelector<HTMLElement>(`[data-idx="${idx}"]`);
-    if (box && el) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2 });
+    if (!box || !el) return;
+    // позиция строки внутри контейнера (offsetTop считался от страницы — список «уезжал» вперёд)
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    box.scrollTo({ top: top - box.clientHeight / 2 + el.clientHeight / 2 });
   }, [idx]);
 
   // выделение текста на сцене → кнопка «Разобрать выделенное»
