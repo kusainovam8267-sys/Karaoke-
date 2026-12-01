@@ -9,15 +9,27 @@ const MODEL_SUGGESTIONS = [
   "openai/gpt-4o-mini",
   "anthropic/claude-3.5-haiku",
   "google/gemini-2.0-flash-001",
-  "deepseek/deepseek-chat-v3-0324:free",
-  "meta-llama/llama-3.3-70b-instruct:free",
-  "google/gemini-2.0-flash-exp:free",
 ];
 
 export default function SettingsPage() {
   const [s, set] = useSettings();
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [check, setCheck] = useState<{ state: "idle" | "run" | "ok" | "err"; text: string }>({ state: "idle", text: "" });
+
+  const [freeModels, setFreeModels] = useState<{ id: string; name: string }[] | null>(null);
+  const [freeErr, setFreeErr] = useState("");
+  async function loadFree() {
+    setFreeErr("");
+    try {
+      const r = await fetch("/api/models");
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      setFreeModels(j.free);
+      if (!j.free.length) setFreeErr("Сейчас на OpenRouter нет бесплатных моделей");
+    } catch (e) {
+      setFreeErr(`Не удалось загрузить список: ${e instanceof Error ? e.message : e}`);
+    }
+  }
 
   async function runCheck() {
     setCheck({ state: "run", text: "" });
@@ -94,6 +106,26 @@ export default function SettingsPage() {
           Платные модели (gpt-4o-mini, claude-3.5-haiku) требуют пополненного баланса OpenRouter — разбор фразы стоит доли цента.
           Модели с «:free» в конце бесплатны, но с дневным лимитом запросов и бывают медленнее.
         </p>
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="row">
+            <button className="btn" onClick={loadFree}>🆓 Показать бесплатные модели</button>
+            {freeErr && <span className="small err">{freeErr}</span>}
+          </div>
+          {freeModels && freeModels.length > 0 && (
+            <div className="stack" style={{ gap: 6, maxHeight: 260, overflowY: "auto" }}>
+              {freeModels.map((m) => (
+                <button
+                  key={m.id}
+                  className={`btn small ${s.openrouterModel === m.id ? "on" : ""}`}
+                  style={{ justifyContent: "flex-start", whiteSpace: "normal", textAlign: "left" }}
+                  onClick={() => { set({ openrouterModel: m.id }); setCheck({ state: "idle", text: "" }); }}
+                >
+                  {s.openrouterModel === m.id ? "✓ " : ""}{m.name} <span className="dim">· {m.id}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="row">
           <button className="btn" disabled={check.state === "run"} onClick={runCheck}>
             {check.state === "run" ? "Проверяем…" : "🔌 Проверить подключение"}
