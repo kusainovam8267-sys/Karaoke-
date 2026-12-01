@@ -28,6 +28,8 @@ export interface Track {
   youtubeId?: string;
   lines: LyricLine[];
   lyricsSource: LyricsSource;
+  /** Сдвиг текста относительно аудио, секунды (+ = текст позже). Нужен, если версия LRC не совпадает с файлом */
+  lyricsOffset?: number;
   /** Язык, на который переведены lines[].translation */
   translatedTo?: string;
   createdAt: number;

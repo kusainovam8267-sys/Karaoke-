@@ -185,8 +185,9 @@ function GapsGame({ track, onExit }: { track: Track; onExit: () => void }) {
 
   const playLine = () => {
     if (!player || !line) return;
-    player.seek(Math.max(0, line.time - 0.15));
-    stopAt.current = line.end + 0.1;
+    const off = track.lyricsOffset ?? 0;
+    player.seek(Math.max(0, line.time + off - 0.15));
+    stopAt.current = line.end + off + 0.1;
     void player.play();
   };
 

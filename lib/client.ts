@@ -57,15 +57,24 @@ export async function transcribe(blob: Blob, language: string, duration: number)
   return withEnds(j.lines as { time: number; text: string }[], duration);
 }
 
-export async function translateLines(track: Track, to: string): Promise<string[]> {
-  const r = await fetch("/api/translate", {
-    method: "POST",
-    headers: aiHeaders(),
-    body: JSON.stringify({ lines: track.lines.map((l) => l.text), from: track.language, to, title: track.title, artist: track.artist }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error || "Ошибка перевода");
-  return j.translations as string[];
+/** Перевод строк; при лимите бесплатной модели (429) сами ждём и повторяем */
+export async function translateLines(track: Track, to: string, onWait?: (sec: number) => void): Promise<string[]> {
+  const delays = [10, 25, 45];
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch("/api/translate", {
+      method: "POST",
+      headers: aiHeaders(),
+      body: JSON.stringify({ lines: track.lines.map((l) => l.text), from: track.language, to, title: track.title, artist: track.artist }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return j.translations as string[];
+    if (r.status === 429 && attempt < delays.length) {
+      onWait?.(delays[attempt]);
+      await new Promise((res) => setTimeout(res, delays[attempt] * 1000));
+      continue;
+    }
+    throw new Error(j.error || "Ошибка перевода");
+  }
 }
 
 export async function explainPhrase(args: {

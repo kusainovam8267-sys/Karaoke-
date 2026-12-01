@@ -38,7 +38,27 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
   const stageRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const lines = track.lines;
+  const [calibrating, setCalibrating] = useState(false);
+  const offset = track.lyricsOffset ?? 0;
+  // тайм-коды с учётом сдвига синхронизации — дальше везде используются только они
+  const lines = useMemo(
+    () => (offset ? track.lines.map((l) => ({ ...l, time: Math.max(0, l.time + offset), end: Math.max(0.3, l.end + offset) })) : track.lines),
+    [track.lines, offset],
+  );
+  const userScrollUntil = useRef(0);
+
+  const setOffset = useCallback(
+    (v: number) => {
+      const rounded = Math.round(v * 10) / 10;
+      setTrack((t) => {
+        const next = { ...t, lyricsOffset: rounded };
+        storage.saveTrack(next).catch(() => {});
+        return next;
+      });
+    },
+    [],
+  );
+
   const loopRef = useRef(loopIdx);
   loopRef.current = loopIdx;
 
@@ -101,7 +121,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
       }
       setTranslating("Переводим строки…");
       try {
-        const tr = await translateLines(track, settings.nativeLang);
+        const tr = await translateLines(track, settings.nativeLang, (sec) => setTranslating(`Бесплатная модель занята — пробуем снова через ${sec} с…`));
         const next: Track = {
           ...track,
           translatedTo: settings.nativeLang,
@@ -122,8 +142,9 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [translatedKey]);
 
-  // автопрокрутка списка строк к текущей
+  // автопрокрутка списка строк к текущей (пауза на 5 с, если пользователь сам листает список)
   useEffect(() => {
+    if (Date.now() < userScrollUntil.current) return;
     const box = listRef.current;
     const el = box?.querySelector<HTMLElement>(`[data-idx="${idx}"]`);
     if (box && el) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2 });
@@ -188,6 +209,8 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
         else void togglePlay();
       } else if (e.key === "l" || e.key === "д") setLoopIdx((l) => (l == null && idx >= 0 ? idx : null));
       else if (e.key === "t" || e.key === "е") setSettings({ showTranslation: !settings.showTranslation });
+      else if (e.key === "[" || e.key === "х") setOffset(offset - 0.2);
+      else if (e.key === "]" || e.key === "ъ") setOffset(offset + 0.2);
       else if (e.key === "ArrowLeft") player?.seek(Math.max(0, (player?.currentTime() ?? 0) - 5));
       else if (e.key === "ArrowRight") player?.seek((player?.currentTime() ?? 0) + 5);
       else if (e.key === "ArrowUp" && idx > 0) seekLine(idx - 1);
@@ -195,10 +218,22 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [togglePlay, tapSync, tapNext, idx, analysis, player, settings.showTranslation, setSettings, seekLine, lines.length]);
+  }, [togglePlay, tapSync, tapNext, idx, analysis, player, settings.showTranslation, setSettings, seekLine, lines.length, offset, setOffset]);
+
+  /** Калибровка: пользователь нажимает строку, которую сейчас поют → сдвигаем весь текст */
+  const calibrateTo = useCallback(
+    (i: number) => {
+      if (!player) return;
+      const raw = track.lines[i];
+      if (raw) setOffset(player.currentTime() - raw.time);
+      setCalibrating(false);
+    },
+    [player, track.lines, setOffset],
+  );
 
   async function applyLines(newLines: LyricLine[], source: LyricsSource) {
-    const next: Track = { ...track, lines: newLines, lyricsSource: source, translatedTo: undefined };
+    // новые тайм-коды уже привязаны к аудио — сдвиг сбрасываем
+    const next: Track = { ...track, lines: newLines, lyricsSource: source, translatedTo: undefined, lyricsOffset: 0 };
     setTrack(next);
     setLoopIdx(null);
     setEditing(false);
@@ -400,6 +435,33 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
         )}
       </div>
 
+      {/* ---------- синхронизация текста ---------- */}
+      {lines.length > 0 && !tapSync && (
+        <div className="card stack" style={{ padding: 14, gap: 8 }}>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <b>⏱ Синхронизация текста</b>
+            <span className="small muted">
+              {offset === 0 ? "без сдвига" : `текст ${offset > 0 ? "позже" : "раньше"} на ${Math.abs(offset).toFixed(1)} с`}
+            </span>
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            <button className={`btn small ${calibrating ? "on" : ""}`} disabled={!player} onClick={() => setCalibrating((c) => !c)}>
+              {calibrating ? "Отмена" : "🎯 Подогнать по строке"}
+            </button>
+            <button className="btn small" onClick={() => setOffset(offset - 1)} title="Текст раньше на 1 с">−1 с</button>
+            <button className="btn small" onClick={() => setOffset(offset - 0.2)} title="Текст раньше на 0,2 с ([)">−0.2</button>
+            <button className="btn small" onClick={() => setOffset(offset + 0.2)} title="Текст позже на 0,2 с (])">+0.2</button>
+            <button className="btn small" onClick={() => setOffset(offset + 1)} title="Текст позже на 1 с">+1 с</button>
+            {offset !== 0 && <button className="btn small ghost" onClick={() => setOffset(0)}>Сброс</button>}
+          </div>
+          <p className="small dim" style={{ margin: 0 }}>
+            {calibrating
+              ? "Включите песню и нажмите в списке ниже на строку в тот момент, когда её начинают петь."
+              : "Текст бежит впереди песни — нажмите «+», отстаёт — «−». Или «Подогнать по строке». Если расхождение растёт к концу песни, значит, найден текст другой версии: используйте «✎ Текст → Синхронизировать вручную»."}
+          </p>
+        </div>
+      )}
+
       {translating && (
         <div className="row small muted">
           <span>{translating}</span>
@@ -419,11 +481,25 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
 
       {/* ---------- весь текст ---------- */}
       {lines.length > 0 && !tapSync && (
-        <LyricsList lines={lines} idx={idx} loopIdx={loopIdx} showTr={showTr} listRef={listRef} onSeek={seekLine} onAnalyze={(i) => openAnalysis(lines[i].text, i)} />
+        <LyricsList
+          lines={lines}
+          idx={idx}
+          loopIdx={loopIdx}
+          showTr={showTr}
+          listRef={listRef}
+          calibrating={calibrating}
+          onSeek={(i) => {
+            userScrollUntil.current = 0;
+            if (calibrating) calibrateTo(i);
+            else seekLine(i);
+          }}
+          onAnalyze={(i) => openAnalysis(lines[i].text, i)}
+          onUserScroll={() => (userScrollUntil.current = Date.now() + 5000)}
+        />
       )}
 
       <p className="small dim">
-        Клавиши: <kbd>Пробел</kbd> пауза · <kbd>↑</kbd>/<kbd>↓</kbd> строка · <kbd>←</kbd>/<kbd>→</kbd> ±5 с · <kbd>L</kbd> цикл · <kbd>T</kbd> перевод
+        Клавиши: <kbd>Пробел</kbd> пауза · <kbd>↑</kbd>/<kbd>↓</kbd> строка · <kbd>←</kbd>/<kbd>→</kbd> ±5 с · <kbd>L</kbd> цикл · <kbd>T</kbd> перевод · <kbd>[</kbd>/<kbd>]</kbd> сдвиг текста
       </p>
 
       {analysis && (
@@ -441,8 +517,10 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
 }
 
 const LyricsList = memo(function LyricsList({
-  lines, idx, loopIdx, showTr, listRef, onSeek, onAnalyze,
+  lines, idx, loopIdx, showTr, listRef, calibrating, onSeek, onAnalyze, onUserScroll,
 }: {
+  calibrating: boolean;
+  onUserScroll: () => void;
   lines: LyricLine[];
   idx: number;
   loopIdx: number | null;
@@ -452,7 +530,14 @@ const LyricsList = memo(function LyricsList({
   onAnalyze: (i: number) => void;
 }) {
   return (
-    <div className="lyrics" ref={listRef} data-testid="lyrics">
+    <div
+      className={`lyrics ${calibrating ? "calibrating" : ""}`}
+      ref={listRef}
+      data-testid="lyrics"
+      onWheel={onUserScroll}
+      onTouchMove={onUserScroll}
+      onPointerDown={(e) => e.target === e.currentTarget && onUserScroll() /* перетаскивание полосы прокрутки */}
+    >
       {lines.map((l, i) => (
         <div
           key={i}

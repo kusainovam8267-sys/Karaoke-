@@ -236,3 +236,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .empty { text-align: center; padding: 34px 12px; color: var(--muted); }
 .empty .icon { font-size: 2.4rem; margin-bottom: 6px; }
 kbd { background: var(--card-2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font-size: 0.75rem; }
+
+.lyrics.calibrating { border-color: var(--accent-2); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-2) 35%, transparent); }
+.lyrics.calibrating .lyric:hover { background: color-mix(in srgb, var(--accent-2) 25%, var(--card)); }
