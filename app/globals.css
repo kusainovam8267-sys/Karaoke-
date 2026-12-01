@@ -167,11 +167,12 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85re
 .stage .current .w {
   cursor: pointer; border-radius: 6px; padding: 0 2px; transition: background .1s, color .1s;
 }
+.stage .current .w:active { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .stage .current .w:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .stage .current .w.sung { color: #ffd6ec; text-shadow: 0 0 18px #ff5ca866; }
 .stage .tr { color: #c9b8ff; font-size: clamp(1rem, 3.4vw, 1.2rem); min-height: 1.4em; }
 .stage .tr.hidden { filter: blur(6px); cursor: pointer; user-select: none; }
-.stage .hint { position: absolute; top: 10px; left: 0; right: 0; font-size: 0.75rem; color: var(--dim); }
+.stage .hint { font-size: 0.75rem; color: var(--dim); margin: -14px 0 6px; }
 .stage-actions { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .sel-pop { position: absolute; left: 50%; transform: translateX(-50%); bottom: -18px; z-index: 5; box-shadow: 0 8px 30px #0008; }
 
@@ -195,7 +196,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .lyric:hover { background: var(--card); }
 .lyric.active { background: color-mix(in srgb, var(--accent) 22%, var(--card)); }
 .lyric.past .lt { color: var(--muted); }
-.lyric .ts { font-size: 0.72rem; color: var(--dim); font-variant-numeric: tabular-nums; min-width: 34px; padding-top: 3px; }
+.lyric .ts { font-size: 0.72rem; color: var(--dim); font-variant-numeric: tabular-nums; min-width: 48px; padding: 3px 6px; border-radius: 8px; white-space: nowrap; align-self: stretch; }
+.lyric .ts:hover { color: var(--text); background: var(--card-2); }
+.lyric .w { border-radius: 5px; padding: 0 1px; cursor: pointer; }
+.lyric .w:hover, .lyric .w:active { background: color-mix(in srgb, var(--accent) 40%, transparent); color: #fff; }
 .lyric .lt { flex: 1; min-width: 0; }
 .lyric .ltr { font-size: 0.85rem; color: #a99be0; }
 .lyric .lx { opacity: 0; transition: opacity .1s; }

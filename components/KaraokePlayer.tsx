@@ -321,7 +321,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
         </div>
       ) : lines.length > 0 ? (
         <div className="stage" ref={stageRef}>
-          <div className="hint">Нажмите на слово или выделите фразу, чтобы получить разбор</div>
+          <div className="hint">Нажмите на слово или выделите фразу — будет разбор</div>
           <div className="prev">{cur ? (idx > 0 ? lines[idx - 1].text : "") : (lines[idx]?.text ?? "")}</div>
           <div className="current" data-testid="current-line">
             {cur
@@ -484,6 +484,11 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
 
       {/* ---------- весь текст ---------- */}
       {lines.length > 0 && !tapSync && (
+        <p className="small dim" style={{ margin: "0 0 -6px" }}>
+          Нажмите на слово — разбор и перевод · на ▶ время — перемотка · 🔍 — разбор всей строки
+        </p>
+      )}
+      {lines.length > 0 && !tapSync && (
         <LyricsList
           lines={lines}
           idx={idx}
@@ -497,6 +502,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
             else seekLine(i);
           }}
           onAnalyze={(i) => openAnalysis(lines[i].text, i)}
+          onWord={(word, i) => openAnalysis(word, i)}
           onUserScroll={() => (userScrollUntil.current = Date.now() + 5000)}
         />
       )}
@@ -520,7 +526,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
 }
 
 const LyricsList = memo(function LyricsList({
-  lines, idx, loopIdx, showTr, listRef, calibrating, onSeek, onAnalyze, onUserScroll,
+  lines, idx, loopIdx, showTr, listRef, calibrating, onSeek, onAnalyze, onWord, onUserScroll,
 }: {
   calibrating: boolean;
   onUserScroll: () => void;
@@ -531,6 +537,7 @@ const LyricsList = memo(function LyricsList({
   listRef: React.RefObject<HTMLDivElement | null>;
   onSeek: (i: number) => void;
   onAnalyze: (i: number) => void;
+  onWord: (word: string, i: number) => void;
 }) {
   return (
     <div
@@ -548,9 +555,27 @@ const LyricsList = memo(function LyricsList({
           className={`lyric ${i === idx ? "active" : ""} ${i < idx ? "past" : ""}`}
           onClick={() => onSeek(i)}
         >
-          <span className="ts">{loopIdx === i ? "🔁" : formatTime(l.time)}</span>
+          <span className="ts" title="Перемотать сюда">{loopIdx === i ? "🔁" : <>▶ {formatTime(l.time)}</>}</span>
           <div className="lt">
-            <div>{l.text}</div>
+            <div>
+              {tokenize(l.text).map((tk, k) =>
+                tk.isWord && !calibrating ? (
+                  <span
+                    key={k}
+                    className="w"
+                    onClick={(e) => {
+                      if (window.getSelection()?.toString().trim()) return;
+                      e.stopPropagation();
+                      onWord(tk.word, i);
+                    }}
+                  >
+                    {tk.word}
+                  </span>
+                ) : (
+                  <span key={k}>{tk.word}</span>
+                ),
+              )}
+            </div>
             {showTr && l.translation && <div className="ltr">{l.translation}</div>}
           </div>
           <button

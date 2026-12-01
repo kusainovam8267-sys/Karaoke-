@@ -9,7 +9,9 @@ import { LANGUAGES, useSettings } from "@/lib/settings";
 import type { LyricLine, LyricsSource, ServerStatus, Track, TrackMode } from "@/lib/types";
 import { fetchYoutubeMeta, parseYoutubeId } from "@/lib/youtube";
 
-const FILES_ACCEPT = "application/octet-stream,audio/*,video/mp4,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm,.mp4";
+/* Только НЕ медийные типы: тогда Chrome на Android не подставляет камеру, диктофон и галерею,
+   а открывает обычный выбор файлов (Загрузки, «Мои файлы»). Формат проверяем сами в pickFile. */
+const FILES_ACCEPT = "application/octet-stream,application/ogg";
 
 type Step = { text: string; state: "run" | "ok" | "warn" | "err" };
 
@@ -242,9 +244,9 @@ export default function ImportPanel() {
         <div className="row" style={{ gap: 8 }}>
           <span className="small muted">Не открылись файлы? Другие способы:</span>
           <button className="btn small" type="button" onClick={() => mediaRef.current?.click()}>🎵 Музыка</button>
-          <button className="btn small" type="button" onClick={() => anyRef.current?.click()}>🗂 Все файлы</button>
+          <button className="btn small" type="button" onClick={() => anyRef.current?.click()}>🗂 Другой выбор</button>
           <input ref={mediaRef} type="file" accept="audio/*" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
-          <input ref={anyRef} type="file" accept="*/*" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+          <input ref={anyRef} type="file" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
         <p className="small dim" style={{ margin: 0 }}>
           Самый надёжный способ на телефоне: установите приложение на экран «Домой», затем в «Моих файлах» или
