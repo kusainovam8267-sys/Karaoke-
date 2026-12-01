@@ -9,6 +9,8 @@ import { LANGUAGES, useSettings } from "@/lib/settings";
 import type { LyricLine, LyricsSource, ServerStatus, Track, TrackMode } from "@/lib/types";
 import { fetchYoutubeMeta, parseYoutubeId } from "@/lib/youtube";
 
+const FILES_ACCEPT = "application/octet-stream,audio/*,video/mp4,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm,.mp4";
+
 type Step = { text: string; state: "run" | "ok" | "warn" | "err" };
 
 export default function ImportPanel() {
@@ -28,6 +30,7 @@ export default function ImportPanel() {
   const [drag, setDrag] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<HTMLInputElement>(null);
+  const anyRef = useRef<HTMLInputElement>(null);
   const [pickErr, setPickErr] = useState("");
 
   useEffect(() => {
@@ -226,8 +229,9 @@ export default function ImportPanel() {
           onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); pickFile(e.dataTransfer.files[0]); }}
         >
-          {/* без accept: на Android открывается полный выбор файлов (Загрузки, Файлы, Google Диск) */}
-          <input ref={inputRef} type="file" hidden data-testid="file-input"
+          {/* Тип application/octet-stream (не медиа) заставляет Android открыть менеджер файлов
+              («Мои файлы», Загрузки, Google Диск), а не камеру/галерею/диктофон */}
+          <input ref={inputRef} type="file" hidden data-testid="file-input" accept={FILES_ACCEPT}
             onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
           {file ? (
             <><b>{file.name}</b><div className="small muted">{(file.size / 1024 / 1024).toFixed(1)} МБ · нажмите, чтобы выбрать другой</div></>
@@ -236,9 +240,17 @@ export default function ImportPanel() {
           )}
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <button className="btn small" type="button" onClick={() => mediaRef.current?.click()}>🎵 Из медиатеки</button>
+          <span className="small muted">Не открылись файлы? Другие способы:</span>
+          <button className="btn small" type="button" onClick={() => mediaRef.current?.click()}>🎵 Музыка</button>
+          <button className="btn small" type="button" onClick={() => anyRef.current?.click()}>🗂 Все файлы</button>
           <input ref={mediaRef} type="file" accept="audio/*" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
-          <span className="small dim">или в любом приложении: «Поделиться» → LyriLingo (после установки на экран «Домой»)</span>
+          <input ref={anyRef} type="file" accept="*/*" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+        </div>
+        <p className="small dim" style={{ margin: 0 }}>
+          Самый надёжный способ на телефоне: установите приложение на экран «Домой», затем в «Моих файлах» или
+          плеере зажмите песню → «Поделиться» → LyriLingo.
+        </p>
+        <div>
         </div>
         {pickErr && <p className="small err">{pickErr}</p>}
         </div>
