@@ -1,13 +1,34 @@
 "use client";
 import { useEffect, useState } from "react";
 import { getServerStatus } from "@/lib/client";
-import { LANGUAGES, useSettings } from "@/lib/settings";
+import { aiHeaders, LANGUAGES, useSettings } from "@/lib/settings";
 import { PLANS } from "@/lib/plan";
 import type { ServerStatus } from "@/lib/types";
+
+const MODEL_SUGGESTIONS = [
+  "openai/gpt-4o-mini",
+  "anthropic/claude-3.5-haiku",
+  "google/gemini-2.0-flash-001",
+  "deepseek/deepseek-chat-v3-0324:free",
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "google/gemini-2.0-flash-exp:free",
+];
 
 export default function SettingsPage() {
   const [s, set] = useSettings();
   const [status, setStatus] = useState<ServerStatus | null>(null);
+  const [check, setCheck] = useState<{ state: "idle" | "run" | "ok" | "err"; text: string }>({ state: "idle", text: "" });
+
+  async function runCheck() {
+    setCheck({ state: "run", text: "" });
+    try {
+      const r = await fetch("/api/check", { method: "POST", headers: aiHeaders() });
+      const j = await r.json();
+      setCheck(r.ok ? { state: "ok", text: `Работает. Модель: ${j.model}` } : { state: "err", text: j.error || `Ошибка ${r.status}` });
+    } catch (e) {
+      setCheck({ state: "err", text: e instanceof Error ? e.message : String(e) });
+    }
+  }
   useEffect(() => {
     getServerStatus().then(setStatus);
   }, []);
@@ -18,7 +39,7 @@ export default function SettingsPage() {
         <b>{label}</b>
         <div className="small muted">{hint}</div>
       </div>
-      <span className={`badge ${on ? "ok" : "warn"}`}>{on ? "включено" : "офлайн-режим"}</span>
+      <span className={`badge ${on ? "ok" : "warn"}`}>{on ? "ключ задан" : "офлайн-режим"}</span>
     </div>
   );
 
@@ -46,7 +67,7 @@ export default function SettingsPage() {
         <h2>AI-сервисы на сервере</h2>
         {!status ? <div className="skeleton" /> : (
           <>
-            <Flag on={status.llm || !!s.openrouterKey} label="Разбор фраз и перевод (OpenRouter)" hint={status.llm ? `Модель: ${s.openrouterModel || status.llmModel}` : "Без ключа работает встроенный словарь сленга"} />
+            <Flag on={status.llm || !!s.openrouterKey} label="Разбор фраз и перевод (OpenRouter)" hint={status.llm || s.openrouterKey ? `Модель: ${s.openrouterModel || status.llmModel}. Работает ли ключ — проверьте кнопкой ниже` : "Без ключа работает встроенный словарь сленга"} />
             <Flag on={status.whisper} label="Тайм-коды через Whisper" hint="OPENAI_API_KEY — если текста нет в LRCLIB" />
             <Flag on={status.separation} label="Вырезание вокала Demucs" hint="REPLICATE_API_TOKEN — иначе вокал подавляется прямо в браузере" />
           </>
@@ -64,8 +85,22 @@ export default function SettingsPage() {
           <input className="input" type="password" autoComplete="off" value={s.openrouterKey} placeholder="sk-or-…" onChange={(e) => set({ openrouterKey: e.target.value.trim() })} />
         </label>
         <label className="field">Модель (необязательно)
-          <input className="input" value={s.openrouterModel} placeholder="openai/gpt-4o-mini, anthropic/claude-3.5-haiku, …" onChange={(e) => set({ openrouterModel: e.target.value.trim() })} />
+          <input className="input" list="model-list" value={s.openrouterModel} placeholder="openai/gpt-4o-mini, anthropic/claude-3.5-haiku, …" onChange={(e) => set({ openrouterModel: e.target.value.trim() })} />
+          <datalist id="model-list">
+            {MODEL_SUGGESTIONS.map((m) => <option key={m} value={m} />)}
+          </datalist>
         </label>
+        <p className="small dim">
+          Платные модели (gpt-4o-mini, claude-3.5-haiku) требуют пополненного баланса OpenRouter — разбор фразы стоит доли цента.
+          Модели с «:free» в конце бесплатны, но с дневным лимитом запросов и бывают медленнее.
+        </p>
+        <div className="row">
+          <button className="btn" disabled={check.state === "run"} onClick={runCheck}>
+            {check.state === "run" ? "Проверяем…" : "🔌 Проверить подключение"}
+          </button>
+          {check.state === "ok" && <span className="small ok">✅ {check.text}</span>}
+          {check.state === "err" && <span className="small err">❌ {check.text}</span>}
+        </div>
       </div>
 
       <div className="card stack">

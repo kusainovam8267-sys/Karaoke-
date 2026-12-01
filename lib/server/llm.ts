@@ -47,7 +47,7 @@ export async function chatJson<T>(
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new LlmError(`OpenRouter ${res.status}: ${text.slice(0, 300)}`, res.status === 401 ? 401 : 502);
+    throw new LlmError(friendlyOpenRouterError(res.status, text, model), res.status);
   }
   const data = await res.json();
   const content: string = data?.choices?.[0]?.message?.content ?? "";
@@ -70,4 +70,28 @@ export function errorResponse(e: unknown) {
   const status = e instanceof LlmError ? e.status : 500;
   const message = e instanceof Error ? e.message : String(e);
   return Response.json({ error: message }, { status });
+}
+
+/** Понятные сообщения вместо сырого JSON от OpenRouter */
+export function friendlyOpenRouterError(status: number, body: string, model: string): string {
+  let msg = "";
+  try {
+    msg = JSON.parse(body)?.error?.message ?? "";
+  } catch {
+    msg = body.slice(0, 200);
+  }
+  switch (status) {
+    case 401:
+      return "Ключ OpenRouter неверный или отозван. Проверьте его в настройках.";
+    case 402:
+      return `На счёте OpenRouter нет кредитов для модели ${model}. Пополните баланс на openrouter.ai/settings/credits или выберите в настройках бесплатную модель (с окончанием «:free»).`;
+    case 403:
+      return `OpenRouter отклонил запрос (модерация или ограничения ключа): ${msg}`;
+    case 404:
+      return `Модель «${model}» не найдена на OpenRouter. Проверьте название в настройках.`;
+    case 429:
+      return "Слишком много запросов к OpenRouter (у бесплатных моделей строгий лимит). Подождите минуту и нажмите «Повторить».";
+    default:
+      return `OpenRouter ${status}: ${msg || "ошибка сервиса"}`;
+  }
 }
