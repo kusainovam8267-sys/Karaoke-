@@ -27,6 +27,8 @@ export default function ImportPanel() {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const mediaRef = useRef<HTMLInputElement>(null);
+  const [pickErr, setPickErr] = useState("");
 
   useEffect(() => {
     getServerStatus().then((s) => {
@@ -36,12 +38,36 @@ export default function ImportPanel() {
   }, []);
   useEffect(() => setLang(settings.targetLang), [settings.targetLang]);
 
+  // файл, присланный через «Поделиться» (Web Share Target, см. public/sw.js)
+  useEffect(() => {
+    if (!location.search.includes("shared=1") || !("caches" in window)) return;
+    (async () => {
+      const cache = await caches.open("lyrilingo-share");
+      const res = await cache.match("/shared-audio");
+      if (!res) return;
+      const name = decodeURIComponent(res.headers.get("X-File-Name") || "shared-audio.mp3");
+      const blob = await res.blob();
+      await cache.delete("/shared-audio");
+      setTab("file");
+      pickFile(new File([blob], name, { type: blob.type }));
+      history.replaceState(null, "", "/");
+    })().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const pushStep = (text: string, state: Step["state"] = "run") =>
     setSteps((s) => [...s.map((x) => (x.state === "run" ? { ...x, state: "ok" as const } : x)), { text, state }]);
   const patchLast = (patch: Partial<Step>) => setSteps((s) => s.map((x, i) => (i === s.length - 1 ? { ...x, ...patch } : x)));
 
   const pickFile = (f: File | null | undefined) => {
     if (!f) return;
+    // выбор идёт без фильтра (иначе Android прячет «Файлы»/«Загрузки»), поэтому проверяем сами
+    const okExt = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4|m4v|mov|3gp|amr|wma)$/i.test(f.name);
+    if (!okExt && !/^(audio|video)\//.test(f.type)) {
+      setPickErr(`«${f.name}» не похож на аудиофайл. Выберите MP3, M4A, WAV, OGG, FLAC или видео MP4.`);
+      return;
+    }
+    setPickErr("");
     setFile(f);
     const g = guessMeta(f.name);
     setArtist(g.artist);
@@ -94,7 +120,9 @@ export default function ImportPanel() {
     setSteps([]);
     try {
       pushStep("Читаем аудиофайл…");
-      const buf = await decodeBlob(file);
+      const buf = await decodeBlob(file).catch(() => {
+        throw new Error("Браузер не смог прочитать этот файл. Попробуйте MP3 или M4A.");
+      });
       const id = uid();
       let mode: TrackMode = "center";
       let instrumental: Blob | undefined;
@@ -190,6 +218,7 @@ export default function ImportPanel() {
       </div>
 
       {tab === "file" ? (
+        <div className="stack" style={{ gap: 8 }}>
         <div
           className={`dropzone ${drag ? "drag" : ""}`}
           onClick={() => inputRef.current?.click()}
@@ -197,13 +226,21 @@ export default function ImportPanel() {
           onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); pickFile(e.dataTransfer.files[0]); }}
         >
-          <input ref={inputRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden data-testid="file-input"
-            onChange={(e) => pickFile(e.target.files?.[0])} />
+          {/* без accept: на Android открывается полный выбор файлов (Загрузки, Файлы, Google Диск) */}
+          <input ref={inputRef} type="file" hidden data-testid="file-input"
+            onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
           {file ? (
             <><b>{file.name}</b><div className="small muted">{(file.size / 1024 / 1024).toFixed(1)} МБ · нажмите, чтобы выбрать другой</div></>
           ) : (
-            <><div style={{ fontSize: "1.8rem" }}>🎧</div><b>Перетащите MP3/WAV сюда</b><div className="small muted">или нажмите, чтобы выбрать файл</div></>
+            <><div style={{ fontSize: "1.8rem" }}>📁</div><b>Выбрать песню из файлов</b><div className="small muted">Загрузки, «Файлы», Google Диск · на компьютере можно перетащить</div></>
           )}
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn small" type="button" onClick={() => mediaRef.current?.click()}>🎵 Из медиатеки</button>
+          <input ref={mediaRef} type="file" accept="audio/*" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+          <span className="small dim">или в любом приложении: «Поделиться» → LyriLingo (после установки на экран «Домой»)</span>
+        </div>
+        {pickErr && <p className="small err">{pickErr}</p>}
         </div>
       ) : (
         <div className="stack">
