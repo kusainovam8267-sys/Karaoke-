@@ -78,13 +78,13 @@ export function offlineAnalysis(phrase: string, line: string): PhraseAnalysis {
   const direct = SLANG[phraseLower] ?? IDIOMS[phraseLower];
   return {
     phrase,
-    translation: direct?.ru ?? (breakdown.length ? breakdown.map((b) => b.explanation.split(".")[0]).join("; ") : "—"),
+    translation: direct?.ru ?? (breakdown.length ? breakdown.map((b) => b.explanation.split(".")[0]).join("; ") : ""),
     contextMeaning: breakdown.length
       ? `В строке «${line.trim()}» это разговорная форма — так говорят носители в неформальной речи.`
-      : "Офлайн-режим: этой фразы нет во встроенном словаре. Подключите AI (ключ OpenRouter) для полного разбора.",
+      : "",
     breakdown,
     examples: examples.slice(0, 3),
-    tone: { label: tones.size ? [...tones][0] : "нейтральное", explanation: tones.size ? [...tones].join("; ") : "" },
+    tone: { label: tones.size ? [...tones][0] : "", explanation: tones.size ? [...tones].join("; ") : "" },
     offline: true,
   };
 }

@@ -66,6 +66,9 @@ export interface PhraseAnalysis {
   pronunciationTip?: string;
   /** true — ответ из встроенного офлайн-словаря, а не от нейросети */
   offline?: boolean;
+  /** Почему не сработал AI: нет ключа на этом устройстве или ошибка сервиса */
+  aiError?: string;
+  noKey?: boolean;
 }
 
 export interface DictionaryEntry {

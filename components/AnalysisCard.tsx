@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { explainPhrase } from "@/lib/client";
 import { speak, ttsSupported } from "@/lib/tts";
@@ -27,6 +28,7 @@ export default function AnalysisCard({ req, track, nativeLang, onClose, onSave, 
   const [data, setData] = useState<PhraseAnalysis | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(isSaved);
+  const [attempt, setAttempt] = useState(0);
   const line = track.lines[req.lineIdx];
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export default function AnalysisCard({ req, track, nativeLang, onClose, onSave, 
     };
     // перезапрашиваем только при смене фразы/трека, а не при каждом обновлении перевода
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [req.phrase, req.lineIdx, track.id, nativeLang]);
+  }, [req.phrase, req.lineIdx, track.id, nativeLang, attempt]);
 
   useEffect(() => setSaved(isSaved), [isSaved]);
 
@@ -78,11 +80,32 @@ export default function AnalysisCard({ req, track, nativeLang, onClose, onSave, 
           </section>
         ) : (
           <>
-            {data.offline && <div className="badge warn" style={{ marginTop: 12 }}>офлайн-словарь</div>}
-            <section>
-              <h4>Перевод</h4>
-              <div style={{ fontSize: "1.15rem", fontWeight: 700 }}>{data.translation}</div>
-            </section>
+            {data.noKey && (
+              <div className="card stack" style={{ marginTop: 14, padding: 14, gap: 8, background: "var(--bg-2)", borderColor: "var(--warn)" }}>
+                <b className="warn">AI не подключён на этом устройстве</b>
+                <p className="small" style={{ margin: 0 }}>
+                  Ключ OpenRouter хранится в том браузере, где его ввели. Откройте «Настройки» здесь и вставьте ключ ещё раз —
+                  или добавьте его в Vercel, чтобы он работал на всех устройствах сразу.
+                </p>
+                <div><Link className="btn small primary" href="/settings">⚙️ Открыть настройки</Link></div>
+              </div>
+            )}
+            {data.aiError && (
+              <div className="card stack" style={{ marginTop: 14, padding: 14, gap: 8, background: "var(--bg-2)", borderColor: "var(--err)" }}>
+                <b className="err">AI не ответил</b>
+                <p className="small" style={{ margin: 0 }}>{data.aiError}</p>
+                <div><button className="btn small" onClick={() => setAttempt((a) => a + 1)}>↻ Повторить</button></div>
+              </div>
+            )}
+            {data.offline && (data.translation || data.breakdown.length > 0) && (
+              <div className="badge warn" style={{ marginTop: 12 }}>ответ из встроенного словаря сленга</div>
+            )}
+            {data.translation && (
+              <section>
+                <h4>Перевод</h4>
+                <div style={{ fontSize: "1.15rem", fontWeight: 700 }}>{data.translation}</div>
+              </section>
+            )}
             {data.contextMeaning && (
               <section>
                 <h4>Смысл в этой песне</h4>
@@ -133,6 +156,7 @@ export default function AnalysisCard({ req, track, nativeLang, onClose, onSave, 
                 <p className="small">{data.pronunciationTip}</p>
               </section>
             )}
+            {(data.translation || data.breakdown.length > 0) && (
             <div className="row" style={{ marginTop: 18 }}>
               <button
                 className={`btn ${saved ? "" : "pink"}`}
@@ -150,6 +174,7 @@ export default function AnalysisCard({ req, track, nativeLang, onClose, onSave, 
                 {saved ? "✓ В словаре" : saving ? "Сохраняем…" : "＋ В словарь"}
               </button>
             </div>
+            )}
           </>
         )}
       </div>

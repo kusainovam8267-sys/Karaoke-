@@ -84,7 +84,7 @@ export async function explainPhrase(args: {
   track: Pick<Track, "title" | "artist" | "language">;
   to: string;
 }): Promise<PhraseAnalysis> {
-  if (!(await aiAvailable())) return offlineAnalysis(args.phrase, args.line);
+  if (!(await aiAvailable())) return { ...offlineAnalysis(args.phrase, args.line), noKey: true };
   try {
     const r = await fetch("/api/explain", {
       method: "POST",
@@ -104,8 +104,7 @@ export async function explainPhrase(args: {
     return j as PhraseAnalysis;
   } catch (e) {
     const fallback = offlineAnalysis(args.phrase, args.line);
-    fallback.contextMeaning = `AI недоступен (${e instanceof Error ? e.message : e}). ${fallback.contextMeaning}`;
-    return fallback;
+    return { ...fallback, aiError: e instanceof Error ? e.message : String(e) };
   }
 }
 
