@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ImportPanel from "@/components/ImportPanel";
-import { storage } from "@/lib/db";
+import { onDataChange, storage } from "@/lib/db";
 import { buildDemo } from "@/lib/demo";
 import { formatTime } from "@/lib/lrc";
 import { LANGUAGES } from "@/lib/settings";
@@ -19,7 +19,10 @@ export default function Home() {
   const [demoBusy, setDemoBusy] = useState(false);
 
   useEffect(() => {
-    storage.listTracks().then(setTracks).catch(() => setTracks([]));
+    const load = () => storage.listTracks().then(setTracks).catch(() => setTracks([]));
+    void load();
+    // песни, пришедшие с другого устройства, появляются без перезагрузки
+    return onDataChange((src) => src === "sync" && void load());
   }, []);
 
   async function openDemo() {

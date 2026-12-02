@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { playClip } from "@/lib/audioEngine";
-import { storage } from "@/lib/db";
+import { getEntryClip } from "@/lib/sync";
+import { onDataChange, storage } from "@/lib/db";
 import { speak } from "@/lib/tts";
 import type { DictionaryEntry } from "@/lib/types";
 
@@ -12,7 +13,9 @@ export default function DictionaryPage() {
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
-    storage.listDictionary().then(setItems);
+    const load = () => storage.listDictionary().then(setItems);
+    void load();
+    return onDataChange((src) => src === "sync" && void load());
   }, []);
 
   const filtered = useMemo(() => {
@@ -75,8 +78,8 @@ export default function DictionaryPage() {
                   <div className="small muted" style={{ marginTop: 4 }}>«{e.contextLine}»{e.trackTitle && <> — {e.trackTitle}</>}</div>
                 </div>
                 <div className="row" style={{ flexDirection: "column", gap: 6 }}>
-                  {e.clip ? (
-                    <button className="btn small" onClick={() => playClip(e.clip!)} title="Отрывок из песни">🎵</button>
+                  {e.clip || e.clipPath ? (
+                    <button className="btn small" onClick={async () => { const c = await getEntryClip(e).catch(() => null); if (c) playClip(c); }} title="Отрывок из песни">🎵</button>
                   ) : null}
                   <button className="btn small" onClick={() => speak(e.phrase, e.language, 0.8)} title="Озвучить">🔊</button>
                 </div>

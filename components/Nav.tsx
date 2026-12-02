@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import SyncBadge from "./SyncBadge";
 
 const ITEMS = [
   { href: "/", label: "Треки", icon: "🎵" },
@@ -17,6 +18,7 @@ export default function Nav() {
       <Link href="/" className="brand">
         <span className="brand-dot">♪</span> LyriLingo
       </Link>
+      <SyncBadge />
       <div className="nav-items">
         {ITEMS.map((i) => (
           <Link key={i.href} href={i.href} className={`nav-item ${active(i.href) ? "active" : ""}`}>

@@ -36,6 +36,10 @@ export interface Track {
   translatedTo?: string;
   createdAt: number;
   lastPlayedAt?: number;
+  /** Время последнего изменения (мс) — для синхронизации между устройствами */
+  updatedAt?: number;
+  /** Пути аудиофайлов в облачном хранилище (Supabase Storage), если уже загружены */
+  cloudAudio?: { original?: string; instrumental?: string; vocals?: string };
 }
 
 /** Аудио хранится отдельно от метаданных, чтобы список треков грузился быстро */
@@ -87,6 +91,9 @@ export interface DictionaryEntry {
   analysis?: PhraseAnalysis;
   /** Короткий WAV-отрывок строки из песни */
   clip?: Blob;
+  /** Путь клипа в облаке */
+  clipPath?: string;
+  updatedAt?: number;
   language: string;
   createdAt: number;
   /** Коробка Лейтнера 0..5 */

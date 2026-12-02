@@ -256,3 +256,11 @@ kbd { background: var(--card-2); border: 1px solid var(--line); border-bottom-wi
   .tr-edit .input { flex: 1 1 100%; }
 }
 .tr-edit .btn.small { padding: 4px 8px; min-height: 34px; }
+
+/* индикатор облака */
+.sync-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-right: auto; margin-left: 4px; }
+.sync-badge.ok .sync-badge-text { color: var(--ok); }
+.sync-badge.err { border-color: var(--err); }
+.sync-badge.err .sync-badge-text { color: var(--err); }
+.sync-badge.spin .sync-badge-text { display: inline-block; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -24,7 +24,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
   const [track, setTrack] = useState<Track>(initialTrack);
   const [settings, setSettings] = useSettings();
   const ytRef = useRef<HTMLDivElement>(null);
-  const { player, clipSource, loading, error, isMono } = useTrackPlayer(track, ytRef);
+  const { player, clipSource, loading, error, isMono, message: loadMsg } = useTrackPlayer(track, ytRef);
 
   const [music, setMusic] = useState(1);
   const [vocal, setVocal] = useState(0);
@@ -314,6 +314,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
       {track.mode === "youtube" && <div className="yt-box" ref={ytRef} />}
 
       {error && <div className="card err">Ошибка плеера: {error}</div>}
+      {loading && loadMsg && <div className="card small muted">☁️ {loadMsg}</div>}
 
       {/* ---------- сцена: двойные субтитры ---------- */}
       {tapSync ? (

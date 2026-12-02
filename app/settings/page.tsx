@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getServerStatus } from "@/lib/client";
 import { aiHeaders, LANGUAGES, useSettings } from "@/lib/settings";
 import { PLANS } from "@/lib/plan";
+import CloudSettings from "@/components/CloudSettings";
 import type { ServerStatus } from "@/lib/types";
 
 const MODEL_SUGGESTIONS = [
@@ -58,6 +59,8 @@ export default function SettingsPage() {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <h1>Настройки</h1>
+
+      <CloudSettings />
 
       <div className="card stack">
         <h2>Языки</h2>

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { playClip } from "@/lib/audioEngine";
+import { getEntryClip } from "@/lib/sync";
 import { storage } from "@/lib/db";
 import { normalizeWord, tokenize } from "@/lib/lrc";
 import { speak } from "@/lib/tts";
@@ -87,7 +88,9 @@ function Cards() {
         <div className="big">{e.phrase}</div>
         <div className="small muted">«{e.contextLine}»</div>
         <div className="row" style={{ justifyContent: "center" }}>
-          {e.clip && <button className="btn small" onClick={() => playClip(e.clip!)}>🎵 Из песни</button>}
+          {(e.clip || e.clipPath) && (
+            <button className="btn small" onClick={async () => { const c = await getEntryClip(e).catch(() => null); if (c) playClip(c); }}>🎵 Из песни</button>
+          )}
           <button className="btn small" onClick={() => speak(e.phrase, e.language, 0.7)}>🔊 Озвучить</button>
         </div>
         {reveal ? (

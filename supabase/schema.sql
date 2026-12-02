@@ -1,71 +1,56 @@
--- Схема для этапа 2: синхронизация библиотеки и словаря между устройствами + подписки.
--- В MVP данные живут локально в IndexedDB (lib/db.ts); эта схема повторяет те же сущности.
+-- LyriLingo: облачная синхронизация между устройствами.
+-- Выполните этот файл целиком в Supabase → SQL Editor → New query → Run.
+-- Его можно запускать повторно: ничего не сломается и не удалится.
 
-create table if not exists profiles (
-  id uuid primary key references auth.users on delete cascade,
-  native_lang text not null default 'ru',
-  target_lang text not null default 'en',
-  plan text not null default 'free' check (plan in ('free', 'pro')),
-  plan_renews_at timestamptz,
-  created_at timestamptz not null default now()
+-- Песни: каждая запись — трек целиком (JSON), как он хранится в браузере.
+create table if not exists public.sync_tracks (
+  user_id    uuid    not null default auth.uid() references auth.users on delete cascade,
+  id         text    not null,
+  data       jsonb   not null default '{}'::jsonb,
+  updated_at bigint  not null,            -- время изменения на устройстве, мс
+  deleted    boolean not null default false,
+  primary key (user_id, id)
 );
 
-create table if not exists tracks (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users on delete cascade,
-  title text not null,
-  artist text,
-  language text not null default 'en',
-  duration real,
-  mode text not null check (mode in ('stems', 'center', 'youtube', 'spotify', 'apple')),
-  youtube_id text,
-  external_id text,              -- id трека в Spotify / Apple Music (этап 2)
-  lines jsonb not null default '[]',
-  lyrics_source text,
-  translated_to text,
-  -- пути к файлам в Supabase Storage (bucket "audio"), только для личных загрузок
-  original_path text,
-  instrumental_path text,
-  vocals_path text,
-  created_at timestamptz not null default now(),
-  last_played_at timestamptz
+-- Личный словарь (без аудио; отрывки лежат в Storage)
+create table if not exists public.sync_dictionary (
+  user_id    uuid    not null default auth.uid() references auth.users on delete cascade,
+  id         text    not null,
+  data       jsonb   not null default '{}'::jsonb,
+  updated_at bigint  not null,
+  deleted    boolean not null default false,
+  primary key (user_id, id)
 );
 
-create table if not exists dictionary_entries (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users on delete cascade,
-  track_id uuid references tracks on delete set null,
-  phrase text not null,
-  translation text,
-  context_line text,
-  context_translation text,
-  language text not null default 'en',
-  start_sec real,
-  end_sec real,
-  analysis jsonb,
-  clip_path text,
-  box smallint not null default 0,
-  next_review timestamptz not null default now(),
-  reviews int not null default 0,
-  created_at timestamptz not null default now()
-);
-create index if not exists dictionary_due on dictionary_entries (user_id, next_review);
+-- Каждый пользователь видит и меняет только свои записи
+alter table public.sync_tracks enable row level security;
+alter table public.sync_dictionary enable row level security;
 
--- Учёт использования для Freemium-лимитов (lib/plan.ts)
-create table if not exists usage_events (
-  id bigint generated always as identity primary key,
-  user_id uuid not null references auth.users on delete cascade,
-  feature text not null,
-  created_at timestamptz not null default now()
-);
-create index if not exists usage_month on usage_events (user_id, feature, created_at);
+drop policy if exists "own tracks" on public.sync_tracks;
+create policy "own tracks" on public.sync_tracks
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
-alter table profiles enable row level security;
-alter table tracks enable row level security;
-alter table dictionary_entries enable row level security;
-alter table usage_events enable row level security;
+drop policy if exists "own words" on public.sync_dictionary;
+create policy "own words" on public.sync_dictionary
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
-create policy "own profile" on profiles for all using (auth.uid() = id) with check (auth.uid() = id);
-create policy "own tracks" on tracks for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "own words" on dictionary_entries for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "own usage read" on usage_events for select using (auth.uid() = user_id);
+-- Приватное хранилище аудио: файлы лежат в папке <user_id>/...
+insert into storage.buckets (id, name, public)
+values ('audio', 'audio', false)
+on conflict (id) do nothing;
+
+drop policy if exists "own audio read" on storage.objects;
+create policy "own audio read" on storage.objects for select
+  using (bucket_id = 'audio' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "own audio insert" on storage.objects;
+create policy "own audio insert" on storage.objects for insert
+  with check (bucket_id = 'audio' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "own audio update" on storage.objects;
+create policy "own audio update" on storage.objects for update
+  using (bucket_id = 'audio' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "own audio delete" on storage.objects;
+create policy "own audio delete" on storage.objects for delete
+  using (bucket_id = 'audio' and (storage.foldername(name))[1] = auth.uid()::text);

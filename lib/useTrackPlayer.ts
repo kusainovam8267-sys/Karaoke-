@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { decodeBlob, KaraokeEngine, type PlayerLike } from "./audioEngine";
 import { storage } from "./db";
+import { fetchCloudAudio } from "./sync";
 import { YouTubePlayer } from "./youtube";
 import type { Track } from "./types";
 
@@ -12,6 +13,8 @@ export interface TrackPlayerState {
   loading: boolean;
   error: string | null;
   isMono: boolean;
+  /** Что сейчас происходит при загрузке (например, скачивание из облака) */
+  message?: string;
 }
 
 /** Создаёт плеер для трека: Web Audio движок для файлов или YouTube-плеер для ссылок */
@@ -39,8 +42,16 @@ export function useTrackPlayer(track: Track | null | undefined, ytContainer: Rea
           setState({ player: p, clipSource: null, loading: false, error: null, isMono: false });
           return;
         }
-        const audio = await storage.getAudio(trackId);
-        if (!audio) throw new Error("Аудио этого трека не найдено в хранилище браузера");
+        let audio = await storage.getAudio(trackId);
+        if (!audio?.original && !audio?.instrumental) {
+          // песня добавлена на другом устройстве — скачиваем аудио из облака один раз
+          const t = await storage.getTrack(trackId);
+          if (t?.cloudAudio) {
+            setState((s) => ({ ...s, loading: true, error: null, message: "Скачиваем аудио из облака…" }));
+            audio = (await fetchCloudAudio(t)) ?? undefined;
+          }
+        }
+        if (!audio) throw new Error("Аудио этой песни нет на этом устройстве. Оно появится после синхронизации с устройством, где песню добавили.");
         const [mix, instrumental, vocals] = await Promise.all([
           audio.original ? decodeBlob(audio.original) : Promise.resolve(undefined),
           mode === "stems" && audio.instrumental ? decodeBlob(audio.instrumental) : Promise.resolve(undefined),
