@@ -30,6 +30,8 @@ export interface Track {
   lyricsSource: LyricsSource;
   /** Сдвиг текста относительно аудио, секунды (+ = текст позже). Нужен, если версия LRC не совпадает с файлом */
   lyricsOffset?: number;
+  /** Перевод вставлен пользователем — автоперевод через AI его не перезаписывает */
+  manualTranslation?: boolean;
   /** Язык, на который переведены lines[].translation */
   translatedTo?: string;
   createdAt: number;

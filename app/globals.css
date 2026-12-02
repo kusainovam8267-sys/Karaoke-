@@ -243,3 +243,16 @@ kbd { background: var(--card-2); border: 1px solid var(--line); border-bottom-wi
 
 .lyrics.calibrating { border-color: var(--accent-2); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-2) 35%, transparent); }
 .lyrics.calibrating .lyric:hover { background: color-mix(in srgb, var(--accent-2) 25%, var(--card)); }
+
+/* редактор своего перевода */
+.tr-table { display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow-y: auto; padding-right: 2px; }
+.tr-row { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px; background: var(--bg-2); }
+.tr-row.backing .tr-orig { color: var(--dim); font-style: italic; }
+.tr-orig { font-size: 0.9rem; }
+.tr-edit { display: flex; gap: 4px; align-items: center; }
+.tr-edit .input { min-height: 36px; padding: 6px 10px; flex: 1; min-width: 0; resize: vertical; line-height: 1.35; }
+@media (max-width: 520px) {
+  .tr-edit { flex-wrap: wrap; }
+  .tr-edit .input { flex: 1 1 100%; }
+}
+.tr-edit .btn.small { padding: 4px 8px; min-height: 34px; }

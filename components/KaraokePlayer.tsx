@@ -3,6 +3,7 @@ import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AnalysisCard, { type AnalysisRequest } from "./AnalysisCard";
 import LyricsEditor from "./LyricsEditor";
+import TranslationEditor from "./TranslationEditor";
 import { extractClip } from "@/lib/audioEngine";
 import { aiAvailable, translateLines } from "@/lib/client";
 import { storage } from "@/lib/db";
@@ -33,6 +34,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
   const [savedPhrases, setSavedPhrases] = useState<Set<string>>(new Set());
   const [translating, setTranslating] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [editingTr, setEditingTr] = useState(false);
   const [tapSync, setTapSync] = useState<{ texts: string[]; times: number[] } | null>(null);
   const [peekTr, setPeekTr] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -113,10 +115,12 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
   const translate = useCallback(
     async (force = false) => {
       if (!track.lines.length) return;
+      // свой перевод пользователя не перезаписываем; пустые строки он дозаполняет кнопкой в редакторе
+      if (track.manualTranslation && !force) return;
       const needs = force || track.translatedTo !== settings.nativeLang || track.lines.some((l) => !l.translation);
       if (!needs || track.language === settings.nativeLang) return;
       if (!(await aiAvailable())) {
-        setTranslating("Перевод строк недоступен: подключите AI в настройках.");
+        setTranslating("Перевода строк нет: подключите AI в настройках или вставьте свой перевод (кнопка «🌐 Перевод»).");
         return;
       }
       setTranslating("Переводим строки…");
@@ -125,6 +129,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
         const next: Track = {
           ...track,
           translatedTo: settings.nativeLang,
+          manualTranslation: false,
           lines: track.lines.map((l, i) => ({ ...l, translation: tr[i] || l.translation })),
         };
         setTrack(next);
@@ -236,7 +241,7 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
 
   async function applyLines(newLines: LyricLine[], source: LyricsSource) {
     // новые тайм-коды уже привязаны к аудио — сдвиг сбрасываем
-    const next: Track = { ...track, lines: newLines, lyricsSource: source, translatedTo: undefined, lyricsOffset: 0 };
+    const next: Track = { ...track, lines: newLines, lyricsSource: source, translatedTo: undefined, manualTranslation: false, lyricsOffset: 0 };
     setTrack(next);
     setLoopIdx(null);
     setEditing(false);
@@ -300,7 +305,10 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
           <h1>{track.title}</h1>
           <div className="small muted">{track.artist || "—"}</div>
         </div>
-        <button className="btn small" onClick={() => setEditing((e) => !e)}>✎ Текст</button>
+        <button className="btn small" onClick={() => { setEditingTr(false); setEditing((e) => !e); }}>✎ Текст</button>
+        {lines.length > 0 && (
+          <button className={`btn small ${editingTr ? "on" : ""}`} onClick={() => { setEditing(false); setEditingTr((e) => !e); }}>🌐 Перевод</button>
+        )}
       </div>
 
       {track.mode === "youtube" && <div className="yt-box" ref={ytRef} />}
@@ -470,6 +478,25 @@ export default function KaraokePlayer({ initialTrack }: { initialTrack: Track })
           <span>{translating}</span>
           {translating.startsWith("Не удалось") && <button className="btn small" onClick={() => translate(true)}>Повторить</button>}
         </div>
+      )}
+
+      {editingTr && lines.length > 0 && (
+        <TranslationEditor
+          track={track}
+          nativeLang={settings.nativeLang}
+          onClose={() => setEditingTr(false)}
+          onSave={async (trs) => {
+            const next: Track = {
+              ...track,
+              manualTranslation: true,
+              translatedTo: settings.nativeLang,
+              lines: track.lines.map((l, i) => ({ ...l, translation: trs[i] || undefined })),
+            };
+            setTrack(next);
+            setTranslating(null);
+            await storage.saveTrack(next);
+          }}
+        />
       )}
 
       {(editing || (!lines.length && !tapSync)) && (
